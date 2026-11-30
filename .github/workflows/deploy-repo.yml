@@ -51,9 +51,13 @@ jobs:
           Description: Legacy iOS packages
           EOF
           printf 'MD5Sum:\n' >> Release
-          md5sum Packages Packages.gz | awk '{printf " %s %s %s\n", $1, $2, $2}' >> Release
+          for file in Packages Packages.gz; do
+            printf ' %s %s %s\n' "$(md5sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file" >> Release
+          done
           printf 'SHA256:\n' >> Release
-          sha256sum Packages Packages.gz | awk '{printf " %s %s %s\n", $1, $2, $2}' >> Release
+          for file in Packages Packages.gz; do
+            printf ' %s %s %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "$(stat -c%s "$file")" "$file" >> Release
+          done
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
