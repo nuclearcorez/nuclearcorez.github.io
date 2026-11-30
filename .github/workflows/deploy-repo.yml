@@ -1,0 +1,65 @@
+name: Deploy Cydia Repository
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "repo/**"
+      - ".github/workflows/deploy-repo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "github-pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build APT repository
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev gzip
+          mkdir -p site/repo/debs
+          cp -a repo/. site/repo/
+          cd site/repo
+          dpkg-scanpackages --arch iphoneos-arm debs /dev/null > Packages
+          gzip -n -9c Packages > Packages.gz
+          cat > Release <<'EOF'
+          Origin: NuclearCorez
+          Label: NuclearCorez
+          Suite: stable
+          Version: 1.0
+          Codename: ios
+          Architectures: iphoneos-arm
+          Components: main
+          Description: Legacy iOS packages
+          EOF
+          printf 'MD5Sum:\n' >> Release
+          md5sum Packages Packages.gz | awk '{printf " %s %s %s\n", $1, $2, $2}' >> Release
+          printf 'SHA256:\n' >> Release
+          sha256sum Packages Packages.gz | awk '{printf " %s %s %s\n", $1, $2, $2}' >> Release
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
